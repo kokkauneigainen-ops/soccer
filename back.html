@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>画像確認システム</title>
+  <style>
+    body { font-family: sans-serif; text-align: center; background: #f4f4f4; padding: 20px; }
+    .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .image-box { height: 400px; display: flex; align-items: center; justify-content: center; background: #eee; margin: 20px 0; border-radius: 4px; overflow: hidden; }
+    img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    button { padding: 15px 30px; font-size: 16px; cursor: pointer; width: 45%; border: none; background: #007bff; color: white; border-radius: 5px; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+    .status { color: #666; margin-top: 10px; font-size: 0.9em; }
+    .error { color: red; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1 id="name-display">読み込み中...</h1>
+  
+  <div class="image-box" id="image-container">
+    <span>データを取得中...</span>
+  </div>
+
+  <div style="display: flex; justify-content: space-between;">
+    <button id="btn-prev" onclick="changeRow(-1)">← 前へ</button>
+    <button id="btn-next" onclick="changeRow(1)">次へ →</button>
+  </div>
+  
+  <p class="status" id="row-info"></p>
+</div>
+
+<script>
+  // ▼ここにGASの「ウェブアプリURL」を貼り付けてください
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyzDgqZ0p_t-hSLTOZh0sr2qWesZGCToiKPw5VIPLyvuM2IN20_Sqsdc3kibpUgi03xKA/exec'; 
+
+  let currentRow = 2;
+  let totalRows = 999;
+  let isLoading = false;
+
+  // 初期ロード
+  window.onload = () => fetchData(currentRow);
+
+  function changeRow(dir) {
+    if (isLoading) return;
+    const next = currentRow + dir;
+    if (next < 2 || next > totalRows) return;
+    currentRow = next;
+    fetchData(currentRow);
+  }
+
+  function fetchData(row) {
+    isLoading = true;
+    updateUI(true);
+    
+    // GASのAPIを叩く
+    fetch(`${GAS_API_URL}?row=${row}`)
+      .then(res => res.json())
+      .then(data => {
+        isLoading = false;
+        totalRows = data.totalRows;
+        
+        // 名前表示
+        document.getElementById('name-display').innerText = data.name;
+        document.getElementById('row-info').innerText = `${data.row} 行目 / 全 ${data.totalRows} 行`;
+
+        // 画像表示
+        const imgBox = document.getElementById('image-container');
+        if (data.image) {
+          imgBox.innerHTML = `<img src="${data.image}">`;
+        } else {
+          imgBox.innerHTML = `<span class="error">${data.error || '画像なし'}</span>`;
+        }
+        updateUI(false);
+      })
+      .catch(err => {
+        console.error(err);
+        isLoading = false;
+        document.getElementById('name-display').innerText = "通信エラー";
+        document.getElementById('image-container').innerHTML = '<span class="error">GASと通信できませんでした</span>';
+      });
+  }
+
+  function updateUI(loading) {
+    document.getElementById('btn-prev').disabled = loading || currentRow <= 2;
+    document.getElementById('btn-next').disabled = loading || currentRow >= totalRows;
+    if(loading) {
+      document.getElementById('name-display').innerText = "読み込み中...";
+      document.getElementById('image-container').innerHTML = '<span>読み込み中...</span>';
+    }
+  }
+</script>
+
+</body>
+</html>
